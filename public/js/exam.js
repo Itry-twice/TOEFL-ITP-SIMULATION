@@ -1,4 +1,4 @@
-/* Lógica del examen: cronómetro, audio, hoja de respuestas, navegación y calificación. */
+/* Lógica del examen: cronómetro, audio automático (Listening), hoja de respuestas y calificación. */
 
 (function () {
   // ===== Construcción de listas planas de preguntas por sección =====
@@ -78,10 +78,16 @@
     timerInterval: null,
     timeLeft: 0,
     sectionScores: {},
+    qIndex: 0,
+    answerTimer: null,
+    answerTimeLeft: 0,
+    isListeningSection: false,
+    listeningActive: false, // si el flujo automático de audio está corriendo
   };
 
   const sections = EXAM_DATA.sections;
   const sectionOrder = ['listening', 'structure', 'reading'];
+  const ANSWER_SECONDS = 10; // segundos para responder tras el audio
 
   if (state.mode === 'full') {
     state.sectionsToTake = [0, 1, 2];
@@ -106,6 +112,10 @@
     }[c]));
   }
 
+  function currentSectionObj() {
+    return sections[state.sectionsToTake[state.currentSection]];
+  }
+
   // ===== Hoja de respuestas =====
   function renderSheet() {
     const grid = $('#sheetGrid');
@@ -120,7 +130,12 @@
       const bubble = document.createElement('div');
       bubble.className = 'bubble' + (state.answers[i] != null ? ' filled' : '') + (i === state.qIndex ? ' active' : '');
       bubble.dataset.index = i;
-      bubble.addEventListener('click', () => goTo(i));
+      if (state.isListeningSection) {
+        bubble.classList.add('locked');
+        bubble.title = 'En Listening no puedes volver atrás';
+      } else {
+        bubble.addEventListener('click', () => goTo(i));
+      }
       cell.appendChild(num);
       cell.appendChild(bubble);
       grid.appendChild(cell);
@@ -130,27 +145,23 @@
     $('#sectionTotal').textContent = total;
   }
 
+  function updateSheetBubble(qIndex) {
+    const bubbles = $$('#sheetGrid .bubble');
+    if (bubbles[qIndex]) bubbles[qIndex].classList.add('filled');
+    $('#sheetProgress').textContent = `${Object.keys(state.answers).length} / ${state.questions.length} respondidas`;
+  }
+
   // ===== Render de la pregunta actual =====
   function renderQuestion() {
     const q = state.questions[state.qIndex];
     const panel = $('#questionPanel');
     const idx = state.qIndex;
-    const isListening = sections[state.sectionsToTake[state.currentSection]].id === 'listening';
 
     let html = '';
     html += `<div class="q-head">`;
     html += `<span class="q-num">Pregunta ${idx + 1} de ${state.questions.length}</span>`;
     html += `<span class="q-tag">${q.label} — ${q.partLabel}</span>`;
     html += `</div>`;
-
-    if (isListening && q.blockStart) {
-      const played = state.audioPlayed[q.block];
-      html += `<div class="audio-box">`;
-      html += `<div class="speaker-line">🎧 <b>Audio de la sección de Listening</b></div>`;
-      html += `<button class="btn" id="playAudioBtn" ${played ? 'disabled' : ''}>${played ? '✔ Audio reproducido' : '▶ Reproducir audio (solo 1 vez)'}</button>`;
-      html += `<div class="audio-status" id="audioStatus"></div>`;
-      html += `</div>`;
-    }
 
     if (q.passage) {
       html += `<div class="passage"><h4>${escapeHtml(q.passage.title)}</h4>`;
@@ -174,24 +185,12 @@
       }
     }
 
-    if (isListening) {
-      html += `<div class="mt"><button class="btn outline" id="hearQuestionBtn">🔊 Escuchar la pregunta</button></div>`;
-    }
-
     panel.innerHTML = html;
 
     if (q.options) {
       $$('#questionPanel .option').forEach((el) => {
         el.addEventListener('click', () => selectAnswer(idx, parseInt(el.dataset.opt, 10)));
       });
-    }
-    if (isListening && q.blockStart) {
-      const btn = $('#playAudioBtn');
-      if (btn && !btn.disabled) btn.addEventListener('click', () => playBlockAudio(q));
-    }
-    if (isListening) {
-      const hbtn = $('#hearQuestionBtn');
-      if (hbtn) hbtn.addEventListener('click', () => speakQuestion(q));
     }
 
     updateNav();
@@ -232,46 +231,38 @@
 
   function selectAnswer(qIndex, optIndex) {
     state.answers[qIndex] = optIndex;
-    renderQuestion();
+    if (state.isListeningSection) {
+      markSelectedInDOM(optIndex);
+      updateSheetBubble(qIndex);
+    } else {
+      renderQuestion();
+    }
+  }
+
+  function markSelectedInDOM(optIndex) {
+    $$('#questionPanel .option').forEach((el) => {
+      el.classList.toggle('selected', parseInt(el.dataset.opt, 10) === optIndex);
+    });
   }
 
   function goTo(i) {
     if (i < 0 || i >= state.questions.length) return;
+    if (state.isListeningSection) return; // no se permite navegar en Listening
     state.qIndex = i;
     renderQuestion();
     $('#questionPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // ===== Audio =====
-  function playBlockAudio(q) {
-    state.audioPlayed[q.block] = true;
-    renderQuestion();
-    const status = $('#audioStatus');
-    if (!TTS.supported) {
-      if (status) status.textContent = 'Navegador sin síntesis de voz. Responde usando el contexto (el guion se oculta para mantener el realismo).';
-      return;
-    }
-    if (status) status.textContent = 'Reproduciendo audio…';
-    TTS.play(q.audio, {
-      rate: 0.92,
-      pauseMs: 450,
-      onDone: () => {
-        if (status) status.textContent = 'Audio reproducido (una sola vez).';
-        speakQuestion(q);
-      },
-    });
-  }
-
-  function speakQuestion(q) {
-    if (!TTS.supported) return;
-    const text = (q.kind === 'errorid') ? 'Choose the underlined part that contains the error.' : q.q;
-    TTS.play(text, { rate: 0.95, pauseMs: 250, onDone: () => {} });
-  }
-
   // ===== Navegación =====
   function updateNav() {
+    const qnav = $('#qnav');
     const prevBtn = $('#prevBtn');
     const nextBtn = $('#nextBtn');
+    if (state.isListeningSection) {
+      qnav.classList.add('hidden');
+      return;
+    }
+    qnav.classList.remove('hidden');
     if (prevBtn) prevBtn.disabled = state.qIndex === 0;
     if (nextBtn) {
       if (state.qIndex === state.questions.length - 1) {
@@ -293,9 +284,9 @@
     if (state.qIndex > 0) goTo(state.qIndex - 1);
   }
 
-  // ===== Temporizador =====
+  // ===== Temporizador global de sección =====
   function startTimer() {
-    const sec = sections[state.sectionsToTake[state.currentSection]];
+    const sec = currentSectionObj();
     state.timeLeft = sec.time;
     updateTimerDisplay();
     state.timerInterval = setInterval(() => {
@@ -315,13 +306,92 @@
     el.className = 'timer' + (state.timeLeft <= 60 ? ' danger' : state.timeLeft <= 300 ? ' warn' : '');
   }
 
+  // ===== Flujo automático de Listening =====
+  function setListeningStatus(text) {
+    const el = $('#listenStateText');
+    if (el) el.textContent = text;
+  }
+
+  function setListeningCountdown(text, danger) {
+    const el = $('#listenCountdown');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'timer listen-count' + (danger ? ' danger' : '');
+  }
+
+  function playCurrentListeningStep() {
+    const q = state.questions[state.qIndex];
+    const blockPlayed = state.audioPlayed[q.block];
+
+    if (!blockPlayed) {
+      state.audioPlayed[q.block] = true;
+      setListeningStatus('🔊 Reproduciendo audio…');
+      setListeningCountdown('—');
+      if (!TTS.supported) {
+        setListeningStatus('Navegador sin síntesis de voz. Responderás con tiempo de 10s.');
+        speakQuestionThenCountdown(q);
+        return;
+      }
+      TTS.play(q.audio, {
+        rate: 0.92,
+        pauseMs: 450,
+        onDone: () => speakQuestionThenCountdown(q),
+      });
+    } else {
+      speakQuestionThenCountdown(q);
+    }
+  }
+
+  function speakQuestionThenCountdown(q) {
+    setListeningStatus('🎧 Pregunta…');
+    const text = (q.kind === 'errorid') ? 'Choose the underlined part that contains the error.' : q.q;
+    if (!TTS.supported) {
+      startAnswerCountdown();
+      return;
+    }
+    TTS.play(text, {
+      rate: 0.95,
+      pauseMs: 250,
+      onDone: () => startAnswerCountdown(),
+    });
+  }
+
+  function startAnswerCountdown() {
+    setListeningStatus('⏱ Responde ahora (elige una opción)');
+    state.answerTimeLeft = ANSWER_SECONDS;
+    setListeningCountdown(state.answerTimeLeft + 's', false);
+    clearInterval(state.answerTimer);
+    state.answerTimer = setInterval(() => {
+      state.answerTimeLeft--;
+      if (state.answerTimeLeft <= 0) {
+        clearInterval(state.answerTimer);
+        advanceListeningQuestion();
+      } else {
+        setListeningCountdown(state.answerTimeLeft + 's', state.answerTimeLeft <= 3);
+      }
+    }, 1000);
+  }
+
+  function advanceListeningQuestion() {
+    clearInterval(state.answerTimer);
+    if (state.qIndex < state.questions.length - 1) {
+      state.qIndex++;
+      renderQuestion();
+      playCurrentListeningStep();
+    } else {
+      advanceSection();
+    }
+  }
+
   // ===== Flujo de secciones =====
   function loadSection() {
-    const sec = sections[state.sectionsToTake[state.currentSection]];
+    const sec = currentSectionObj();
     state.questions = SECTION_BUILDERS[sec.id]();
     state.answers = {};
     state.audioPlayed = {};
     state.qIndex = 0;
+    state.isListeningSection = (sec.id === 'listening');
+    state.listeningActive = false;
 
     $('#sectionName').textContent = `${state.currentSection + 1}/${state.sectionsToTake.length} · ${sec.name}`;
     $('#sectionEs').textContent = sec.es;
@@ -331,24 +401,36 @@
     $('#examArea').classList.add('hidden');
     $('#sectionIntroText').innerHTML = buildSectionIntro(sec);
 
+    $('#listeningBar').classList.add('hidden');
     updateTimerDisplay();
     renderSheet();
   }
 
   function buildSectionIntro(sec) {
     if (sec.id === 'listening') {
-      return `<p>En esta sección escucharás conversaciones y charlas <b>una sola vez</b>. Después de cada audio, responde la pregunta correspondiente.</p>
+      return `<p>En esta sección evaluarás tu <b>comprensión auditiva</b>. Todo es <b>automático</b>: no tienes que presionar nada para reproducir el audio.</p>
+      <div class="notice" style="margin:14px 0">
+        <b>Reglas de la sección:</b>
+        <ol class="rules">
+          <li>El audio (conversación o charla) se reproduce <b>automáticamente</b> y <b>una sola vez</b>.</li>
+          <li>Al terminar el audio, se lee la pregunta en voz alta.</li>
+          <li>Tienes <b>${ANSWER_SECONDS} segundos</b> para responder. Respondas o no, la <b>siguiente pregunta avanza sola</b>.</li>
+          <li><b>No puedes volver</b> a preguntas anteriores ni cambiar tu respuesta.</li>
+        </ol>
+      </div>
       <p><b>Parte A:</b> 30 conversaciones cortas (1 pregunta cada una).</p>
       <p><b>Parte B:</b> 2 conversaciones largas (4 preguntas cada una).</p>
       <p><b>Parte C:</b> 3 charlas breves (4 preguntas cada una).</p>
-      <p class="muted">Consejo: usa audífonos y no pauses el audio para simular el examen real.</p>`;
+      <p class="muted">Consejo: usa audífonos y no cierres la pestaña.</p>`;
     } else if (sec.id === 'structure') {
       return `<p>Evalúa tu conocimiento de la gramática inglesa.</p>
       <p><b>Parte A:</b> 15 oraciones para completar con la opción correcta.</p>
-      <p><b>Parte B:</b> 25 oraciones con 4 partes subrayadas; elige la parte con error.</p>`;
+      <p><b>Parte B:</b> 25 oraciones con 4 partes subrayadas; elige la parte con error.</p>
+      <div class="notice" style="margin:14px 0">En esta sección eres <b>libre</b> de navegar entre preguntas y cambiar tus respuestas.</div>`;
     }
     return `<p>Lee 5 textos académicos y responde 10 preguntas por texto.</p>
-      <p>Las preguntas evalúan idea principal, detalles, inferencias y vocabulario en contexto.</p>`;
+      <p>Las preguntas evalúan idea principal, detalles, inferencias y vocabulario en contexto.</p>
+      <div class="notice" style="margin:14px 0">En esta sección eres <b>libre</b> de navegar entre preguntas y cambiar tus respuestas.</div>`;
   }
 
   function beginSection() {
@@ -356,9 +438,18 @@
     $('#examArea').classList.remove('hidden');
     renderQuestion();
     startTimer();
+
+    if (state.isListeningSection) {
+      state.listeningActive = true;
+      $('#listeningBar').classList.remove('hidden');
+      playCurrentListeningStep();
+    } else {
+      $('#listeningBar').classList.add('hidden');
+    }
   }
 
   function autoSubmitSection() {
+    clearInterval(state.answerTimer);
     alert('¡Se acabó el tiempo de esta sección!');
     advanceSection();
   }
@@ -383,7 +474,8 @@
 
   function advanceSection() {
     clearInterval(state.timerInterval);
-    const sec = sections[state.sectionsToTake[state.currentSection]];
+    clearInterval(state.answerTimer);
+    const sec = currentSectionObj();
     state.sectionScores[sec.id] = {
       raw: computeRaw(state.questions, state.answers),
       total: state.questions.length,
@@ -399,6 +491,7 @@
 
   function finishExam() {
     clearInterval(state.timerInterval);
+    clearInterval(state.answerTimer);
 
     const result = {
       name: state.name,

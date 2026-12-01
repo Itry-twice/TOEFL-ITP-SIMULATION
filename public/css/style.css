@@ -160,6 +160,16 @@ input[type=text]:focus { outline: 2px solid var(--accent); border-color: transpa
 .qnav { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 .qnav .btn { padding: 10px 16px; }
 
+/* Listening auto-flow status bar */
+.listening-bar {
+  display: flex; align-items: center; gap: 16px; justify-content: space-between;
+  margin-bottom: 20px; background: #0f172a; color: #fff;
+  padding: 14px 18px; border-radius: var(--radius);
+}
+.listening-bar .listen-count { background: rgba(255,255,255,.15); font-size: 1.2rem; min-width: 52px; text-align: center; }
+
+.bubble.locked { cursor: default; opacity: .8; }
+
 .answer-key { font-size: .85rem; color: var(--muted); margin-top: 10px; }
 
 /* Results */

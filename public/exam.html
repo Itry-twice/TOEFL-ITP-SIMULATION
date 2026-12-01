@@ -29,6 +29,10 @@
 
     <!-- Área de examen -->
     <div id="examArea" class="hidden">
+      <div class="card listening-bar hidden" id="listeningBar">
+        <span id="listenStateText" style="font-weight:600">—</span>
+        <span class="timer listen-count" id="listenCountdown">—</span>
+      </div>
       <div class="exam-layout">
         <div class="card question-panel" id="questionPanel"></div>
         <div class="card sheet">
@@ -39,7 +43,7 @@
         </div>
       </div>
 
-      <div class="qnav">
+      <div class="qnav" id="qnav">
         <button class="btn outline" id="prevBtn">← Anterior</button>
         <button class="btn" id="nextBtn">Siguiente →</button>
       </div>
