@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOEFL ITP Simulator — Estudio en grupo</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="card center">
+      <h1>TOEFL ITP <span style="color:#2563eb">Simulator</span></h1>
+      <p class="lead">Simulador realista del examen TOEFL ITP (Level 1) con audio, cronómetro y hoja de respuestas. Ideal para estudiar con amigos y comparar resultados.</p>
+    </div>
+
+    <div class="card">
+      <h2>Formato oficial del examen</h2>
+      <div class="section-grid">
+        <div class="section-card">
+          <h3>1. Listening Comprehension</h3>
+          <p class="meta"><b>50 preguntas</b> · 35 minutos</p>
+          <p class="muted">Parte A (30 conversaciones cortas), Parte B (2 conversaciones largas), Parte C (3 charlas).</p>
+        </div>
+        <div class="section-card">
+          <h3>2. Structure &amp; Written Expression</h3>
+          <p class="meta"><b>40 preguntas</b> · 25 minutos</p>
+          <p class="muted">Parte A (completar oraciones), Parte B (identificar errores).</p>
+        </div>
+        <div class="section-card">
+          <h3>3. Reading Comprehension</h3>
+          <p class="meta"><b>50 preguntas</b> · 55 minutos</p>
+          <p class="muted">5 textos académicos con 10 preguntas cada uno.</p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:14px">Escala total: <b>310 – 677</b> (cada sección: 31 – 68).</p>
+    </div>
+
+    <div class="card">
+      <h2>Empieza tu examen</h2>
+      <label for="nameInput">Tu nombre (aparecerá en la tabla de posiciones)</label>
+      <input type="text" id="nameInput" placeholder="Escribe tu nombre" maxlength="40" />
+      <div class="mt" style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn" id="startFullBtn">▶ Comenzar examen completo (140 preguntas)</button>
+        <button class="btn secondary" id="startListeningBtn">Solo Listening</button>
+        <button class="btn secondary" id="startStructureBtn">Solo Structure</button>
+        <button class="btn secondary" id="startReadingBtn">Solo Reading</button>
+      </div>
+      <p class="muted" style="margin-top:12px">El audio de Listening se reproduce con síntesis de voz (una sola vez, como en el examen real). Usa audífonos.</p>
+    </div>
+
+    <div class="card">
+      <h2>🏆 Tabla de posiciones</h2>
+      <p class="muted" id="lbInfo">Cargando resultados…</p>
+      <table class="leaderboard" id="lbTable" style="display:none">
+        <thead>
+          <tr>
+            <th>#</th><th>Nombre</th><th>Total</th><th>Listening</th><th>Structure</th><th>Reading</th><th>Fecha</th>
+          </tr>
+        </thead>
+        <tbody id="lbBody"></tbody>
+      </table>
+      <div class="notice mt">Los resultados se guardan en el servidor local, así que todos los que se conecten a la misma red (LAN) verán la misma tabla.</div>
+    </div>
+  </div>
+
+  <script>
+    const nameInput = document.getElementById('nameInput');
+    const saved = localStorage.getItem('toefl_name');
+    if (saved) nameInput.value = saved;
+
+    function start(mode) {
+      const name = nameInput.value.trim() || 'Anónimo';
+      localStorage.setItem('toefl_name', name);
+      localStorage.setItem('toefl_mode', mode);
+      window.location.href = '/exam.html';
+    }
+
+    document.getElementById('startFullBtn').addEventListener('click', () => start('full'));
+    document.getElementById('startListeningBtn').addEventListener('click', () => start('listening'));
+    document.getElementById('startStructureBtn').addEventListener('click', () => start('structure'));
+    document.getElementById('startReadingBtn').addEventListener('click', () => start('reading'));
+
+    // Leaderboard
+    function loadLeaderboard() {
+      fetch('/api/results')
+        .then((r) => r.json())
+        .then((data) => {
+          const results = data.results || [];
+          const info = document.getElementById('lbInfo');
+          const table = document.getElementById('lbTable');
+          const body = document.getElementById('lbBody');
+          if (results.length === 0) {
+            info.textContent = 'Aún no hay resultados. ¡Sé el primero en hacer el examen!';
+            return;
+          }
+          info.textContent = `${results.length} resultado(s) registrado(s).`;
+          table.style.display = 'table';
+          body.innerHTML = '';
+          results.forEach((r, i) => {
+            const tr = document.createElement('tr');
+            const rank = i + 1;
+            const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+            const date = new Date(r.date).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            tr.innerHTML = `
+              <td><span class="${rankClass}">${rank}</span></td>
+              <td>${escapeHtml(r.name)}</td>
+              <td><b>${r.total}</b></td>
+              <td>${r.listening}</td>
+              <td>${r.structure}</td>
+              <td>${r.reading}</td>
+              <td class="muted">${date}</td>`;
+            if (saved && r.name === saved) tr.classList.add('me');
+            body.appendChild(tr);
+          });
+        })
+        .catch(() => { document.getElementById('lbInfo').textContent = 'No se pudo cargar la tabla (¿está corriendo el servidor?).'; });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    loadLeaderboard();
+  </script>
+</body>
+</html>

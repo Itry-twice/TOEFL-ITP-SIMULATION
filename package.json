@@ -1,0 +1,13 @@
+{
+  "name": "toefl-itp-simulator",
+  "version": "1.0.0",
+  "description": "Simulador de examen TOEFL ITP realista con audio, cronometro y hoja de respuestas para estudiar en grupo",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=14"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOEFL ITP — Examen en curso</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">TOEFL ITP <small>Simulator</small></div>
+      <span class="section-badge" id="sectionName">—</span>
+      <div class="spacer"></div>
+      <span class="section-badge" id="userName">—</span>
+      <span class="timer" id="timer">35:00</span>
+      <button class="btn danger" id="quitBtn" style="padding:6px 12px;font-size:.85rem">Salir</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- Pantalla de instrucciones de la sección -->
+    <div class="card" id="sectionIntro">
+      <h2 id="sectionEs">—</h2>
+      <p class="muted" id="sectionInfo"></p>
+      <div id="sectionIntroText"></div>
+      <button class="btn" id="beginSectionBtn">▶ Comenzar esta sección</button>
+    </div>
+
+    <!-- Área de examen -->
+    <div id="examArea" class="hidden">
+      <div class="exam-layout">
+        <div class="card question-panel" id="questionPanel"></div>
+        <div class="card sheet">
+          <h3 style="font-size:.95rem">Hoja de respuestas</h3>
+          <p class="muted" id="sheetProgress" style="font-size:.85rem"></p>
+          <div class="sheet-grid" id="sheetGrid"></div>
+          <div class="answer-key">Sección <span id="sectionNum">1</span> · 1–<span id="sectionTotal">50</span></div>
+        </div>
+      </div>
+
+      <div class="qnav">
+        <button class="btn outline" id="prevBtn">← Anterior</button>
+        <button class="btn" id="nextBtn">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/data.js"></script>
+  <script src="/js/tts.js"></script>
+  <script src="/js/exam.js"></script>
+</body>
+</html>

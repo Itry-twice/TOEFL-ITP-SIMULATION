@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOEFL ITP — Resultados</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="resultCard">
+      <h1>Tu resultado</h1>
+      <div id="resultContent"><p class="muted">Cargando…</p></div>
+      <div class="mt" style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn" onclick="location.href='/'">← Volver al inicio</button>
+        <button class="btn secondary" onclick="localStorage.setItem('toefl_name', (localStorage.getItem('toefl_name')||'')); location.href='/exam.html'">Repetir examen</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🏆 Tabla de posiciones</h2>
+      <p class="muted" id="lbInfo">Cargando…</p>
+      <table class="leaderboard" id="lbTable" style="display:none">
+        <thead>
+          <tr><th>#</th><th>Nombre</th><th>Modo</th><th>Total</th><th>Listening</th><th>Structure</th><th>Reading</th><th>Fecha</th></tr>
+        </thead>
+        <tbody id="lbBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function fmtDate(iso) {
+      return new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function levelBadge(total, mode) {
+      if (mode !== 'full') return '<span class="badge-pill mid">Parcial</span>';
+      if (total >= 550) return '<span class="badge-pill high">Alto</span>';
+      if (total >= 450) return '<span class="badge-pill mid">Medio</span>';
+      return '<span class="badge-pill low">Bajo</span>';
+    }
+
+    const MODE_LABELS = { full: 'Completo', listening: 'Listening', structure: 'Structure', reading: 'Reading' };
+
+    function renderResult() {
+      const r = localStorage.getItem('toefl_result');
+      if (!r) {
+        document.getElementById('resultContent').innerHTML = '<p>No hay resultado guardado. Haz un examen primero.</p>';
+        return;
+      }
+      const res = JSON.parse(r);
+      const isFull = res.mode === 'full';
+      const sections = [
+        { id: 'listening', name: 'Listening Comprehension' },
+        { id: 'structure', name: 'Structure & Written Expression' },
+        { id: 'reading', name: 'Reading Comprehension' },
+      ];
+
+      let html = '';
+      html += `<div class="score-hero">
+        <div><span class="score-big">${res.total}</span></div>
+        <div><span class="score-sub">${isFull ? 'Puntuación total (escala 310–677)' : 'Puntuación de sección (escala 31–68)'}</span><br/>
+        <span class="score-sub">${res.name} · Modo: ${MODE_LABELS[res.mode] || res.mode} · ${res.correct}/${res.totalQuestions} correctas</span>
+        ${levelBadge(res.total, res.mode)}
+        </div>
+      </div>`;
+
+      html += '<div class="mt">';
+      sections.forEach((s) => {
+        if (res[s.id] == null) return;
+        const raw = res.raw[s.id];
+        const total = res.totals[s.id];
+        const pct = Math.round((res[s.id] - 31) / 37 * 100);
+        html += `<div class="bar-row">
+          <div class="bar-label">${s.name}</div>
+          <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
+          <div><b>${res[s.id]}</b> <span class="muted">(${raw}/${total})</span></div>
+        </div>`;
+      });
+      html += '</div>';
+
+      if (isFull) {
+        html += `<div class="notice mt">${res.total >= 550 ? 'Excelente dominio del inglés.' : res.total >= 450 ? 'Buen nivel, aún con margen de mejora.' : 'Sigue practicando, verás mejora constante.'}</div>`;
+      }
+
+      document.getElementById('resultContent').innerHTML = html;
+    }
+
+    function loadLeaderboard() {
+      const myName = localStorage.getItem('toefl_name');
+      fetch('/api/results')
+        .then((r) => r.json())
+        .then((data) => {
+          const results = data.results || [];
+          const info = document.getElementById('lbInfo');
+          const table = document.getElementById('lbTable');
+          const body = document.getElementById('lbBody');
+          if (results.length === 0) { info.textContent = 'Aún no hay resultados.'; return; }
+          info.textContent = `${results.length} resultado(s) registrado(s).`;
+          table.style.display = 'table';
+          body.innerHTML = '';
+          results.forEach((r, i) => {
+            const rank = i + 1;
+            const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><span class="${rankClass}">${rank}</span></td>
+              <td>${escapeHtml(r.name)}</td>
+              <td><span class="badge-pill ${r.mode === 'full' ? 'high' : 'mid'}">${MODE_LABELS[r.mode] || r.mode}</span></td>
+              <td><b>${r.total}</b></td>
+              <td>${r.listening || '—'}</td>
+              <td>${r.structure || '—'}</td>
+              <td>${r.reading || '—'}</td>
+              <td class="muted">${fmtDate(r.date)}</td>`;
+            if (myName && r.name === myName) tr.classList.add('me');
+            body.appendChild(tr);
+          });
+        })
+        .catch(() => { document.getElementById('lbInfo').textContent = 'No se pudo cargar la tabla.'; });
+    }
+
+    renderResult();
+    loadLeaderboard();
+  </script>
+</body>
+</html>
