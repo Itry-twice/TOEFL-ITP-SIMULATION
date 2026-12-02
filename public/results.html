@@ -82,11 +82,13 @@
         return;
       }
       const isFull = result.mode === 'full';
+      const passed = result.total >= 380;
       let html = `<div class="score-hero">
         <div><span class="score-big">${result.total}</span></div>
         <div><span class="score-sub">${isFull ? 'Puntuación total (escala 310–677)' : 'Puntuación de sección (escala 31–68)'}</span><br/>
         <span class="score-sub">${esc(result.name)} · Modo: ${MODE_LABELS[result.mode] || result.mode}</span><br/>
-        <span class="score-sub">✔ ${result.correct} correctas · ✘ ${result.wrong} incorrectas</span>
+        <span class="score-sub">✔ ${result.correct} correctas · ✘ ${result.wrong} incorrectas</span><br/>
+        ${isFull ? `<span class="badge-pill ${passed ? 'high' : 'low'}" style="font-size:.95rem">${passed ? '✅ Aprobado' : '❌ No aprobado'}</span> <span class="score-sub">(aprobatoria: 380)</span>` : ''}
         </div></div>`;
 
       html += '<div class="mt">';
@@ -143,6 +145,13 @@
       } else if (weak.length > 0) {
         html += `<p>Según tu desempeño, te recomendamos reforzar: <b>${weak.map((id) => SEC_NAMES[id]).join(', ')}</b>.</p>`;
       }
+
+      // Botones para ir a la sección de práctica aleatoria
+      html += `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">`;
+      takenSections().forEach((id) => {
+        html += `<a class="btn outline" href="/practice.html?section=${id}">🎲 Practicar ${SEC_NAMES[id]} (aleatorio)</a>`;
+      });
+      html += `</div>`;
 
       // Mostrar práctica para secciones débiles; las fuertes en un <details> opcional.
       const toShow = weak.length ? weak : strong;

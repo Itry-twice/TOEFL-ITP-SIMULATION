@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOEFL ITP — Práctica</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>📚 Práctica por sección</h1>
+      <p class="lead">Genera ejercicios aleatorios de la sección que quieras reforzar. Cada vez serán diferentes y tendrás retroalimentación inmediata.</p>
+    </div>
+
+    <div class="card" id="setupCard">
+      <h2>Elige la sección</h2>
+      <div class="section-grid" style="margin-bottom:14px">
+        <button class="btn outline" data-section="listening">🎧 Listening</button>
+        <button class="btn outline" data-section="structure">📝 Structure</button>
+        <button class="btn outline" data-section="reading">📖 Reading</button>
+      </div>
+      <label for="countSelect">Número de ejercicios</label>
+      <select id="countSelect" style="padding:10px;border-radius:10px;border:1px solid #e2e8f0;font-size:1rem">
+        <option value="5">5</option>
+        <option value="10" selected>10</option>
+        <option value="15">15</option>
+        <option value="20">20</option>
+      </select>
+      <div class="mt">
+        <button class="btn" id="generateBtn">🎲 Generar ejercicios aleatorios</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="quizCard">
+      <div class="q-head">
+        <span class="q-num" id="qProgress">Pregunta 1 de 10</span>
+        <span class="q-tag" id="qSection">—</span>
+        <span class="q-tag" id="qScore">✔ 0</span>
+      </div>
+      <div id="quizBody"></div>
+      <div class="qnav">
+        <button class="btn hidden" id="nextBtn">Siguiente →</button>
+        <button class="btn hidden" id="finishBtn">Ver resultado</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="resultCard">
+      <h2>Resultado de la práctica</h2>
+      <div id="resultBody"></div>
+      <div class="mt" style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn" id="againBtn">🎲 Generar otros aleatorios</button>
+        <button class="btn secondary" onclick="location.href='/'">← Volver al inicio</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/data.js"></script>
+  <script src="/js/build.js"></script>
+  <script src="/js/practice.js"></script>
+  <script src="/js/tts.js"></script>
+  <script src="/js/practice-pool.js"></script>
+  <script>
+    const SEC_NAMES = { listening: 'Listening', structure: 'Structure', reading: 'Reading' };
+    const LETTERS = ['A', 'B', 'C', 'D'];
+
+    let pool = [];
+    let quiz = [];
+    let idx = 0;
+    let score = 0;
+    let count = 10;
+    let currentSection = 'listening';
+    let answered = false;
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    document.querySelectorAll('[data-section]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentSection = btn.dataset.section;
+        document.querySelectorAll('[data-section]').forEach((b) => b.className = 'btn outline');
+        btn.className = 'btn';
+      });
+    });
+
+    // Preseleccionar desde la URL (?section=reading)
+    const urlSection = new URLSearchParams(location.search).get('section');
+    if (urlSection && SEC_NAMES[urlSection]) {
+      currentSection = urlSection;
+      document.querySelectorAll('[data-section]').forEach((b) => {
+        b.className = (b.dataset.section === urlSection) ? 'btn' : 'btn outline';
+      });
+    }
+
+    document.getElementById('generateBtn').addEventListener('click', generate);
+    document.getElementById('againBtn').addEventListener('click', generate);
+    document.getElementById('nextBtn').addEventListener('click', () => { idx++; renderQuestion(); });
+    document.getElementById('finishBtn').addEventListener('click', renderResult);
+
+    function generate() {
+      count = parseInt(document.getElementById('countSelect').value, 10);
+      pool = window.buildPracticePool(currentSection);
+      quiz = pool.slice(0, count);
+      idx = 0;
+      score = 0;
+      document.getElementById('setupCard').classList.add('hidden');
+      document.getElementById('resultCard').classList.add('hidden');
+      document.getElementById('quizCard').classList.remove('hidden');
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const body = document.getElementById('quizBody');
+      const nextBtn = document.getElementById('nextBtn');
+      const finishBtn = document.getElementById('finishBtn');
+      nextBtn.classList.add('hidden');
+      finishBtn.classList.add('hidden');
+      answered = false;
+
+      if (idx >= quiz.length) { renderResult(); return; }
+
+      const item = quiz[idx];
+      document.getElementById('qProgress').textContent = `Pregunta ${idx + 1} de ${quiz.length}`;
+      document.getElementById('qSection').textContent = SEC_NAMES[currentSection] + (item.skill ? ' · ' + item.skill : '');
+      document.getElementById('qScore').textContent = '✔ ' + score;
+
+      let html = '';
+
+      // Contexto: pasaje (reading) o guion (listening)
+      if (item.passage) {
+        html += `<div class="passage"><h4>${esc(item.passage.title)}</h4>`;
+        html += item.passage.text.split('\n\n').map((p) => `<p>${esc(p)}</p>`).join('');
+        html += `</div>`;
+      }
+      if (item.script && currentSection === 'listening') {
+        html += `<div class="audio-box">
+          <div class="speaker-line">🎧 Guion del audio</div>
+          <button class="btn outline" id="playScriptBtn">▶ Escuchar</button>
+          <details class="mt"><summary>Ver guion</summary><pre style="white-space:pre-wrap;font-size:.85rem">${esc(item.script)}</pre></details>
+        </div>`;
+      }
+
+      if (item.type === 'errorid') {
+        html += `<div class="prompt">Selecciona la parte subrayada (A, B, C o D) que contiene el error.</div>`;
+        html += renderErrorSentence(item.text);
+      } else {
+        html += `<div class="prompt">${esc(item.q)}</div>`;
+        html += '<div class="options">';
+        item.options.forEach((opt, oi) => {
+          html += `<div class="option" data-opt="${oi}"><span class="letter">${LETTERS[oi]}.</span><span>${esc(opt)}</span></div>`;
+        });
+        html += '</div>';
+      }
+
+      html += `<div id="feedbackArea"></div>`;
+
+      body.innerHTML = html;
+
+      // Bindings
+      body.querySelectorAll('.option').forEach((el) => {
+        el.addEventListener('click', () => answer(parseInt(el.dataset.opt, 10)));
+      });
+      body.querySelectorAll('.underlined').forEach((el) => {
+        el.addEventListener('click', () => answer(parseInt(el.dataset.opt, 10)));
+      });
+      const playBtn = document.getElementById('playScriptBtn');
+      if (playBtn && window.TTS && TTS.supported) {
+        playBtn.addEventListener('click', () => TTS.play(item.script, { rate: 0.92, pauseMs: 400, onDone: () => {} }));
+      }
+    }
+
+    function renderErrorSentence(text) {
+      const parts = text.split('^');
+      let html = '<div class="sentence-box" style="line-height:2;font-size:1.05rem;">';
+      let letterIdx = 0;
+      parts.forEach((part, i) => {
+        if (part === '') return;
+        if (i % 2 === 1) {
+          html += `<span class="underlined" data-opt="${letterIdx}" style="text-decoration:underline;cursor:pointer;font-weight:600;">${esc(part)}</span>`;
+          letterIdx++;
+        } else {
+          html += esc(part);
+        }
+      });
+      html += '</div>';
+      html += '<div class="options mt">';
+      for (let i = 0; i < 4; i++) {
+        html += `<div class="option" data-opt="${i}"><span class="letter">${LETTERS[i]}.</span><span>Opción ${LETTERS[i]}</span></div>`;
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function answer(optIndex) {
+      if (answered) return;
+      answered = true;
+      const item = quiz[idx];
+      const correct = optIndex === item.answer;
+      if (correct) score++;
+
+      // Marcar visualmente
+      document.querySelectorAll('#quizBody .option').forEach((el) => {
+        const oi = parseInt(el.dataset.opt, 10);
+        el.classList.remove('selected');
+        if (oi === item.answer) el.classList.add('rv-correct');
+        if (oi === optIndex && !correct) el.classList.add('rv-wrong');
+        if (oi === optIndex && correct) el.classList.add('rv-correct');
+        el.style.pointerEvents = 'none';
+      });
+      document.querySelectorAll('#quizBody .underlined').forEach((el) => {
+        const oi = parseInt(el.dataset.opt, 10);
+        if (oi === item.answer) el.classList.add('rv-correct');
+        if (oi === optIndex && !correct) el.classList.add('rv-wrong');
+      });
+
+      // Retroalimentación
+      let fb = '';
+      if (correct) {
+        fb = `<div class="rv-meta" style="color:#16a34a;font-weight:600">✓ ¡Correcto!</div>`;
+      } else {
+        fb = `<div class="rv-meta" style="color:#dc2626;font-weight:600">✗ Incorrecto. Respuesta correcta: ${LETTERS[item.answer]}${item.options ? '. ' + item.options[item.answer] : ''}</div>`;
+      }
+      if (item.exp) {
+        fb += `<div class="rv-meta">💡 ${esc(item.exp)}</div>`;
+      }
+      const fa = document.getElementById('feedbackArea');
+      if (fa) fa.innerHTML = `<div class="reveal-body">${fb}</div>`;
+
+      // Botones
+      if (idx < quiz.length - 1) {
+        document.getElementById('nextBtn').classList.remove('hidden');
+      } else {
+        document.getElementById('finishBtn').classList.remove('hidden');
+      }
+    }
+
+    function renderResult() {
+      document.getElementById('quizCard').classList.add('hidden');
+      document.getElementById('resultCard').classList.remove('hidden');
+      const pct = Math.round((score / quiz.length) * 100);
+      let msg = '';
+      if (pct >= 80) msg = '🎉 ¡Excelente! Dominas bien esta sección.';
+      else if (pct >= 50) msg = '👍 Buen trabajo, sigue practicando para mejorar.';
+      else msg = '💪 Necesitas refuerzo, pero la práctica constante te hará mejorar.';
+      document.getElementById('resultBody').innerHTML = `
+        <div class="score-hero">
+          <div><span class="score-big">${score}/${quiz.length}</span></div>
+          <div><span class="score-sub">${pct}% correctas · Sección: ${SEC_NAMES[currentSection]}</span><br/><span class="score-sub">${msg}</span></div>
+        </div>`;
+    }
+  </script>
+</body>
+</html>
