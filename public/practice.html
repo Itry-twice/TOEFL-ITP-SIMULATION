@@ -55,16 +55,12 @@
     </div>
   </div>
 
-  <script src="/js/data.js"></script>
-  <script src="/js/build.js"></script>
-  <script src="/js/practice.js"></script>
   <script src="/js/tts.js"></script>
-  <script src="/js/practice-pool.js"></script>
+  <script src="/js/generator.js"></script>
   <script>
     const SEC_NAMES = { listening: 'Listening', structure: 'Structure', reading: 'Reading' };
     const LETTERS = ['A', 'B', 'C', 'D'];
 
-    let pool = [];
     let quiz = [];
     let idx = 0;
     let score = 0;
@@ -100,8 +96,7 @@
 
     function generate() {
       count = parseInt(document.getElementById('countSelect').value, 10);
-      pool = window.buildPracticePool(currentSection);
-      quiz = pool.slice(0, count);
+      quiz = window.generateExercises(currentSection, count);
       idx = 0;
       score = 0;
       document.getElementById('setupCard').classList.add('hidden');
