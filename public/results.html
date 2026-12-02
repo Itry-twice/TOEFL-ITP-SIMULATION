@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TOEFL ITP — Resultados</title>
+  <title>TOEFL ITP — Resultados y retroalimentación</title>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -13,119 +13,293 @@
       <div id="resultContent"><p class="muted">Cargando…</p></div>
       <div class="mt" style="display:flex;gap:12px;flex-wrap:wrap">
         <button class="btn" onclick="location.href='/'">← Volver al inicio</button>
-        <button class="btn secondary" onclick="localStorage.setItem('toefl_name', (localStorage.getItem('toefl_name')||'')); location.href='/exam.html'">Repetir examen</button>
+        <button class="btn secondary" onclick="location.href='/exam.html'">Repetir examen</button>
       </div>
     </div>
 
-    <div class="card">
-      <h2>🏆 Tabla de posiciones</h2>
+    <div class="card" id="feedbackCard">
+      <h2>📊 Retroalimentación por sección</h2>
+      <div id="feedbackContent"></div>
+    </div>
+
+    <div class="card" id="practiceCard">
+      <h2>📚 Práctica recomendada</h2>
+      <div id="practiceContent"></div>
+    </div>
+
+    <div class="card" id="reviewCard">
+      <h2>🔍 Revisión de respuestas</h2>
+      <p class="muted">Revisa cada pregunta: tu respuesta vs. la correcta.</p>
+      <div id="reviewContent"></div>
+    </div>
+
+    <div class="card" id="historyCard">
+      <h2>🏆 Historial de intentos</h2>
       <p class="muted" id="lbInfo">Cargando…</p>
       <table class="leaderboard" id="lbTable" style="display:none">
         <thead>
-          <tr><th>#</th><th>Nombre</th><th>Modo</th><th>Total</th><th>Listening</th><th>Structure</th><th>Reading</th><th>Fecha</th></tr>
+          <tr><th>#</th><th>Nombre</th><th>Modo</th><th>Total</th><th>✔ Correctas</th><th>✘ Incorrectas</th><th>Fecha</th></tr>
         </thead>
         <tbody id="lbBody"></tbody>
       </table>
+      <div class="notice mt" id="dbNotice" style="display:none"></div>
     </div>
   </div>
 
+  <script src="/js/data.js"></script>
+  <script src="/js/build.js"></script>
+  <script src="/js/practice.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/db.js"></script>
   <script>
-    function escapeHtml(s) {
+    function esc(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
-
     function fmtDate(iso) {
       return new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
     }
+    const MODE_LABELS = { full: 'Completo', listening: 'Listening', structure: 'Structure', reading: 'Reading' };
+    const SEC_NAMES = { listening: 'Listening Comprehension', structure: 'Structure & Written Expression', reading: 'Reading Comprehension' };
 
-    function levelBadge(total, mode) {
-      if (mode !== 'full') return '<span class="badge-pill mid">Parcial</span>';
-      if (total >= 550) return '<span class="badge-pill high">Alto</span>';
-      if (total >= 450) return '<span class="badge-pill mid">Medio</span>';
-      return '<span class="badge-pill low">Bajo</span>';
+    function levelOf(pct) {
+      if (pct >= 80) return { label: 'Alto', cls: 'high', msg: '¡Excelente! Dominas bien esta sección.' };
+      if (pct >= 50) return { label: 'Medio', cls: 'mid', msg: 'Buen nivel, pero aún puedes mejorar.' };
+      return { label: 'Bajo', cls: 'low', msg: 'Esta sección necesita refuerzo.' };
     }
 
-    const MODE_LABELS = { full: 'Completo', listening: 'Listening', structure: 'Structure', reading: 'Reading' };
+    const result = JSON.parse(localStorage.getItem('toefl_result') || 'null');
+    const QUESTIONS = window.buildQuestions();
 
+    function takenSections() {
+      return ['listening', 'structure', 'reading'].filter((id) => result && result[id] != null);
+    }
+
+    // ===== 1. Puntaje =====
     function renderResult() {
-      const r = localStorage.getItem('toefl_result');
-      if (!r) {
-        document.getElementById('resultContent').innerHTML = '<p>No hay resultado guardado. Haz un examen primero.</p>';
+      const el = document.getElementById('resultContent');
+      if (!result) {
+        el.innerHTML = '<p>No hay resultado guardado. Haz un examen primero.</p>';
         return;
       }
-      const res = JSON.parse(r);
-      const isFull = res.mode === 'full';
-      const sections = [
-        { id: 'listening', name: 'Listening Comprehension' },
-        { id: 'structure', name: 'Structure & Written Expression' },
-        { id: 'reading', name: 'Reading Comprehension' },
-      ];
-
-      let html = '';
-      html += `<div class="score-hero">
-        <div><span class="score-big">${res.total}</span></div>
+      const isFull = result.mode === 'full';
+      let html = `<div class="score-hero">
+        <div><span class="score-big">${result.total}</span></div>
         <div><span class="score-sub">${isFull ? 'Puntuación total (escala 310–677)' : 'Puntuación de sección (escala 31–68)'}</span><br/>
-        <span class="score-sub">${res.name} · Modo: ${MODE_LABELS[res.mode] || res.mode} · ${res.correct}/${res.totalQuestions} correctas</span>
-        ${levelBadge(res.total, res.mode)}
-        </div>
-      </div>`;
+        <span class="score-sub">${esc(result.name)} · Modo: ${MODE_LABELS[result.mode] || result.mode}</span><br/>
+        <span class="score-sub">✔ ${result.correct} correctas · ✘ ${result.wrong} incorrectas</span>
+        </div></div>`;
 
       html += '<div class="mt">';
-      sections.forEach((s) => {
-        if (res[s.id] == null) return;
-        const raw = res.raw[s.id];
-        const total = res.totals[s.id];
-        const pct = Math.round((res[s.id] - 31) / 37 * 100);
+      takenSections().forEach((id) => {
+        const pct = Math.round((result[id] - 31) / 37 * 100);
         html += `<div class="bar-row">
-          <div class="bar-label">${s.name}</div>
+          <div class="bar-label">${SEC_NAMES[id]}</div>
           <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
-          <div><b>${res[s.id]}</b> <span class="muted">(${raw}/${total})</span></div>
+          <div><b>${result[id]}</b> <span class="muted">(${result.raw[id]}/${result.totals[id]})</span></div>
         </div>`;
       });
       html += '</div>';
-
-      if (isFull) {
-        html += `<div class="notice mt">${res.total >= 550 ? 'Excelente dominio del inglés.' : res.total >= 450 ? 'Buen nivel, aún con margen de mejora.' : 'Sigue practicando, verás mejora constante.'}</div>`;
-      }
-
-      document.getElementById('resultContent').innerHTML = html;
+      el.innerHTML = html;
     }
 
-    function loadLeaderboard() {
-      const myName = localStorage.getItem('toefl_name');
-      fetch('/api/results')
-        .then((r) => r.json())
-        .then((data) => {
-          const results = data.results || [];
-          const info = document.getElementById('lbInfo');
-          const table = document.getElementById('lbTable');
-          const body = document.getElementById('lbBody');
-          if (results.length === 0) { info.textContent = 'Aún no hay resultados.'; return; }
-          info.textContent = `${results.length} resultado(s) registrado(s).`;
-          table.style.display = 'table';
-          body.innerHTML = '';
-          results.forEach((r, i) => {
-            const rank = i + 1;
-            const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-              <td><span class="${rankClass}">${rank}</span></td>
-              <td>${escapeHtml(r.name)}</td>
-              <td><span class="badge-pill ${r.mode === 'full' ? 'high' : 'mid'}">${MODE_LABELS[r.mode] || r.mode}</span></td>
-              <td><b>${r.total}</b></td>
-              <td>${r.listening || '—'}</td>
-              <td>${r.structure || '—'}</td>
-              <td>${r.reading || '—'}</td>
-              <td class="muted">${fmtDate(r.date)}</td>`;
-            if (myName && r.name === myName) tr.classList.add('me');
-            body.appendChild(tr);
+    // ===== 2. Retroalimentación =====
+    function renderFeedback() {
+      const el = document.getElementById('feedbackContent');
+      if (!result) { el.innerHTML = ''; return; }
+      let html = '';
+      takenSections().forEach((id) => {
+        const st = result.sectionStats[id];
+        if (!st) return;
+        const lvl = levelOf(st.pct);
+        html += `<div class="feedback-row">
+          <div class="fb-head"><b>${SEC_NAMES[id]}</b>
+            <span class="badge-pill ${lvl.cls}">${lvl.label} (${st.pct}%)</span>
+          </div>
+          <div class="fb-stats">✔ ${st.correct} correctas · ✘ ${st.wrong} incorrectas</div>
+          <div class="fb-msg">${lvl.msg} ${st.pct < 80 ? 'Te dejamos ejercicios de práctica abajo.' : 'Sigue practicando para mantener tu nivel.'}</div>
+        </div>`;
+      });
+      el.innerHTML = html || '<p class="muted">Sin datos.</p>';
+    }
+
+    // ===== 3. Práctica recomendada =====
+    function practiceAnswerText(item) {
+      if (item.options && typeof item.answer === 'number') {
+        return `${['A','B','C','D'][item.answer]}. ${item.options[item.answer]}`;
+      }
+      return item.answer;
+    }
+
+    function renderPractice() {
+      const el = document.getElementById('practiceContent');
+      if (!result) { el.innerHTML = ''; return; }
+      // Secciones a reforzar (< 80%)
+      const weak = takenSections().filter((id) => result.sectionStats[id] && result.sectionStats[id].pct < 80);
+      const strong = takenSections().filter((id) => result.sectionStats[id] && result.sectionStats[id].pct >= 80);
+
+      let html = '';
+      if (weak.length === 0 && strong.length > 0) {
+        html += '<p class="muted">🎉 ¡Muy bien! Todas las secciones están por encima del 80%. Aquí tienes práctica opcional para seguir puliendo.</p>';
+      } else if (weak.length > 0) {
+        html += `<p>Según tu desempeño, te recomendamos reforzar: <b>${weak.map((id) => SEC_NAMES[id]).join(', ')}</b>.</p>`;
+      }
+
+      // Mostrar práctica para secciones débiles; las fuertes en un <details> opcional.
+      const toShow = weak.length ? weak : strong;
+      toShow.forEach((id) => {
+        const bank = window.PRACTICE[id];
+        if (!bank) return;
+        html += `<div class="practice-bank"><h3>${bank.title}</h3>`;
+        bank.skills.forEach((skill) => {
+          html += `<div class="practice-skill"><h4>${skill.name}</h4><div class="practice-tip">💡 ${esc(skill.tip)}</div>`;
+          skill.items.forEach((item, idx) => {
+            const key = id + '-' + skill.id + '-' + idx;
+            const isEx = item.type === 'example';
+            html += `<div class="practice-item">
+              <div class="pi-q">${esc(item.q).replace(/\n/g, '<br>')}</div>`;
+            if (item.options) {
+              const letters = ['A', 'B', 'C', 'D'];
+              html += '<div class="pi-opts">';
+              item.options.forEach((o, oi) => {
+                html += `<div class="pi-opt"><b>${letters[oi]}.</b> ${esc(o)}</div>`;
+              });
+              html += '</div>';
+            }
+            html += `<button class="btn outline reveal-btn" data-key="${key}">${isEx ? 'Ver respuesta y explicación' : 'Ver respuesta y explicación'}</button>`;
+            html += `<div class="reveal-body hidden" id="reveal-${key}">
+              <div class="rv-meta">✅ Respuesta correcta: <b>${esc(practiceAnswerText(item))}</b></div>
+              <div class="rv-meta">💡 ${esc(item.exp)}</div>
+            </div></div>`;
           });
-        })
-        .catch(() => { document.getElementById('lbInfo').textContent = 'No se pudo cargar la tabla.'; });
+          html += '</div>';
+        });
+        html += '</div>';
+      });
+      el.innerHTML = html;
+
+      // Bindings de "ver respuesta"
+      el.querySelectorAll('.reveal-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const body = document.getElementById('reveal-' + btn.dataset.key);
+          body.classList.toggle('hidden');
+          btn.textContent = body.classList.contains('hidden') ? 'Ver respuesta y explicación' : 'Ocultar respuesta';
+        });
+      });
+    }
+
+    // ===== 4. Revisión de respuestas =====
+    function mcReviewHTML(q, user) {
+      const letters = ['A', 'B', 'C', 'D'];
+      let html = `<div class="rv-q">${esc(q.q)}</div><div class="rv-opts">`;
+      q.options.forEach((opt, oi) => {
+        let cls = '', mark = '';
+        if (oi === q.answer) { cls = 'rv-correct'; mark = ' ✓'; }
+        if (user === oi && oi !== q.answer) { cls = 'rv-wrong'; mark = ' ✗'; }
+        html += `<div class="rv-opt ${cls}"><b>${letters[oi]}.</b> ${esc(opt)}${mark}</div>`;
+      });
+      html += '</div>';
+      if (user == null) html += '<div class="rv-miss">Sin responder</div>';
+      return html;
+    }
+
+    function errorReviewHTML(q, user) {
+      const letters = ['A', 'B', 'C', 'D'];
+      const parts = q.text.split('^');
+      let html = '<div class="rv-sent">';
+      let li = 0;
+      parts.forEach((part, i) => {
+        if (part === '') return;
+        if (i % 2 === 1) {
+          const letter = letters[li];
+          let cls = '';
+          if (li === q.answer) cls = 'rv-correct';
+          else if (user === li) cls = 'rv-wrong';
+          html += `<span class="rv-ul ${cls}">${esc(part)}<sup>${letter}</sup></span>`;
+          li++;
+        } else {
+          html += esc(part);
+        }
+      });
+      html += '</div>';
+      html += `<div class="rv-meta">Respuesta correcta: <b>${letters[q.answer]}</b>${user != null ? ' · Tu respuesta: <b>' + letters[user] + '</b>' : ' · Sin responder'}</div>`;
+      return html;
+    }
+
+    function renderReview() {
+      const el = document.getElementById('reviewContent');
+      if (!result) { el.innerHTML = '<p class="muted">Sin datos.</p>'; return; }
+      let html = '';
+      takenSections().forEach((id) => {
+        const qs = QUESTIONS[id];
+        const answers = result.answers[id] || {};
+        let correct = 0, wrong = 0;
+        let rows = '';
+        qs.forEach((q, i) => {
+          const user = answers[i];
+          const ok = user != null && user === q.answer;
+          if (ok) correct++; else wrong++;
+          let qhtml = '';
+          if (q.kind === 'errorid') qhtml = errorReviewHTML(q, user);
+          else qhtml = mcReviewHTML(q, user);
+
+          if (q.audio && id === 'listening') {
+            qhtml += `<details class="rv-audio"><summary>Ver guion del audio</summary><pre>${esc(q.audio)}</pre></details>`;
+          }
+          rows += `<div class="rv-row ${ok ? 'ok' : 'bad'}">
+            <div class="rv-num">${i + 1} ${ok ? '✓' : '✗'}</div>
+            <div class="rv-body">${qhtml}</div>
+          </div>`;
+        });
+        html += `<details class="review-sec" ${wrong > correct * 0.3 ? 'open' : ''}>
+          <summary><b>${SEC_NAMES[id]}</b> — ✔ ${correct} · ✘ ${wrong}</summary>
+          ${rows}
+        </details>`;
+      });
+      el.innerHTML = html;
+    }
+
+    // ===== 5. Historial =====
+    function loadHistory() {
+      const myName = localStorage.getItem('toefl_name');
+      const notice = document.getElementById('dbNotice');
+      if (window.DB && window.DB.configured) {
+        notice.style.display = 'block';
+        notice.innerHTML = '💾 Historial guardado en la nube (Supabase).';
+      } else {
+        notice.style.display = 'block';
+        notice.innerHTML = '💾 Historial guardado en este navegador. Para compartirlo entre todos, configura la base de datos gratuita (ver <code>js/config.js</code>).';
+      }
+      window.DB.listAttempts().then((results) => {
+        const info = document.getElementById('lbInfo');
+        const table = document.getElementById('lbTable');
+        const body = document.getElementById('lbBody');
+        if (!results || results.length === 0) { info.textContent = 'Aún no hay intentos registrados.'; return; }
+        info.textContent = `${results.length} intento(s) registrado(s).`;
+        table.style.display = 'table';
+        body.innerHTML = '';
+        results.forEach((r, i) => {
+          const rank = i + 1;
+          const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><span class="${rankClass}">${rank}</span></td>
+            <td>${esc(r.name)}</td>
+            <td><span class="badge-pill ${r.mode === 'full' ? 'high' : 'mid'}">${MODE_LABELS[r.mode] || r.mode}</span></td>
+            <td><b>${r.total}</b></td>
+            <td style="color:#16a34a">${r.correct}</td>
+            <td style="color:#dc2626">${r.wrong}</td>
+            <td class="muted">${fmtDate(r.date)}</td>`;
+          if (myName && r.name === myName) tr.classList.add('me');
+          body.appendChild(tr);
+        });
+      }).catch(() => { document.getElementById('lbInfo').textContent = 'No se pudo cargar el historial.'; });
     }
 
     renderResult();
-    loadLeaderboard();
+    renderFeedback();
+    renderPractice();
+    renderReview();
+    loadHistory();
   </script>
 </body>
 </html>

@@ -10,7 +10,7 @@
   <div class="wrap">
     <div class="card center">
       <h1>TOEFL ITP <span style="color:#2563eb">Simulator</span></h1>
-      <p class="lead">Simulador realista del examen TOEFL ITP (Level 1) con audio, cronómetro y hoja de respuestas. Ideal para estudiar con amigos y comparar resultados.</p>
+      <p class="lead">Simulador realista del examen TOEFL ITP (Level 1) con audio, cronómetro, hoja de respuestas y retroalimentación adaptativa. Ideal para practicar y ver tu progreso.</p>
     </div>
 
     <div class="card">
@@ -37,7 +37,7 @@
 
     <div class="card">
       <h2>Empieza tu examen</h2>
-      <label for="nameInput">Tu nombre (aparecerá en la tabla de posiciones)</label>
+      <label for="nameInput">Tu nombre (aparecerá en el historial)</label>
       <input type="text" id="nameInput" placeholder="Escribe tu nombre" maxlength="40" />
       <div class="mt" style="display:flex;gap:12px;flex-wrap:wrap">
         <button class="btn" id="startFullBtn">▶ Comenzar examen completo (140 preguntas)</button>
@@ -45,24 +45,24 @@
         <button class="btn secondary" id="startStructureBtn">Solo Structure</button>
         <button class="btn secondary" id="startReadingBtn">Solo Reading</button>
       </div>
-      <p class="muted" style="margin-top:12px">El audio de Listening se reproduce con síntesis de voz (una sola vez, como en el examen real). Usa audífonos.</p>
+      <p class="muted" style="margin-top:12px">El audio de Listening se reproduce automáticamente (una sola vez) y cada pregunta avanza sola en 10 segundos. Usa audífonos.</p>
     </div>
 
     <div class="card">
-      <h2>🏆 Tabla de posiciones</h2>
-      <p class="muted" id="lbInfo">Cargando resultados…</p>
+      <h2>🏆 Historial de intentos</h2>
+      <p class="muted" id="lbInfo">Cargando…</p>
       <table class="leaderboard" id="lbTable" style="display:none">
         <thead>
-          <tr>
-            <th>#</th><th>Nombre</th><th>Total</th><th>Listening</th><th>Structure</th><th>Reading</th><th>Fecha</th>
-          </tr>
+          <tr><th>#</th><th>Nombre</th><th>Modo</th><th>Total</th><th>✔ Correctas</th><th>✘ Incorrectas</th><th>Fecha</th></tr>
         </thead>
         <tbody id="lbBody"></tbody>
       </table>
-      <div class="notice mt">Los resultados se guardan en el servidor local, así que todos los que se conecten a la misma red (LAN) verán la misma tabla.</div>
+      <div class="notice mt" id="dbNotice" style="display:none"></div>
     </div>
   </div>
 
+  <script src="/js/config.js"></script>
+  <script src="/js/db.js"></script>
   <script>
     const nameInput = document.getElementById('nameInput');
     const saved = localStorage.getItem('toefl_name');
@@ -80,44 +80,47 @@
     document.getElementById('startStructureBtn').addEventListener('click', () => start('structure'));
     document.getElementById('startReadingBtn').addEventListener('click', () => start('reading'));
 
-    // Leaderboard
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    const MODE_LABELS = { full: 'Completo', listening: 'Listening', structure: 'Structure', reading: 'Reading' };
+
     function loadLeaderboard() {
-      fetch('/api/results')
-        .then((r) => r.json())
-        .then((data) => {
-          const results = data.results || [];
+      const notice = document.getElementById('dbNotice');
+      if (window.DB && window.DB.configured) {
+        notice.style.display = 'block';
+        notice.innerHTML = '💾 Historial guardado en la nube (compartido entre todos).';
+      } else {
+        notice.style.display = 'block';
+        notice.innerHTML = '💾 Historial guardado en este navegador. Para compartirlo entre todos, configura la base de datos gratuita (ver <code>js/config.js</code>).';
+      }
+      window.DB.listAttempts()
+        .then((results) => {
           const info = document.getElementById('lbInfo');
           const table = document.getElementById('lbTable');
           const body = document.getElementById('lbBody');
-          if (results.length === 0) {
-            info.textContent = 'Aún no hay resultados. ¡Sé el primero en hacer el examen!';
-            return;
-          }
-          info.textContent = `${results.length} resultado(s) registrado(s).`;
+          if (!results || results.length === 0) { info.textContent = 'Aún no hay intentos registrados. ¡Sé el primero!'; return; }
+          info.textContent = `${results.length} intento(s) registrado(s).`;
           table.style.display = 'table';
           body.innerHTML = '';
           results.forEach((r, i) => {
-            const tr = document.createElement('tr');
             const rank = i + 1;
             const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
             const date = new Date(r.date).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const tr = document.createElement('tr');
             tr.innerHTML = `
               <td><span class="${rankClass}">${rank}</span></td>
               <td>${escapeHtml(r.name)}</td>
+              <td><span class="badge-pill ${r.mode === 'full' ? 'high' : 'mid'}">${MODE_LABELS[r.mode] || r.mode}</span></td>
               <td><b>${r.total}</b></td>
-              <td>${r.listening}</td>
-              <td>${r.structure}</td>
-              <td>${r.reading}</td>
+              <td style="color:#16a34a">${r.correct}</td>
+              <td style="color:#dc2626">${r.wrong}</td>
               <td class="muted">${date}</td>`;
             if (saved && r.name === saved) tr.classList.add('me');
             body.appendChild(tr);
           });
         })
-        .catch(() => { document.getElementById('lbInfo').textContent = 'No se pudo cargar la tabla (¿está corriendo el servidor?).'; });
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        .catch(() => { document.getElementById('lbInfo').textContent = 'No se pudo cargar el historial.'; });
     }
 
     loadLeaderboard();

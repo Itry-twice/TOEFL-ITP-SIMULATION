@@ -1,64 +1,6 @@
 /* Lógica del examen: cronómetro, audio automático (Listening), hoja de respuestas y calificación. */
 
 (function () {
-  // ===== Construcción de listas planas de preguntas por sección =====
-  function buildListening() {
-    const flat = [];
-    LISTENING.partA.forEach((item, i) => {
-      flat.push({
-        kind: 'mc', label: 'Part A', partLabel: 'Conversaciones cortas',
-        block: i, blockStart: true, blockSize: 1,
-        audio: item.audio, q: item.q, options: item.options, answer: item.answer,
-      });
-    });
-    LISTENING.partB.forEach((conv, ci) => {
-      conv.questions.forEach((q, qi) => {
-        flat.push({
-          kind: 'mc', label: 'Part B', partLabel: 'Conversaciones largas',
-          block: 100 + ci, blockStart: qi === 0, blockSize: conv.questions.length,
-          audio: conv.audio, q: q.q, options: q.options, answer: q.answer,
-        });
-      });
-    });
-    LISTENING.partC.forEach((talk, ti) => {
-      talk.questions.forEach((q, qi) => {
-        flat.push({
-          kind: 'mc', label: 'Part C', partLabel: 'Charlas breves',
-          block: 200 + ti, blockStart: qi === 0, blockSize: talk.questions.length,
-          audio: talk.audio, q: q.q, options: q.options, answer: q.answer,
-        });
-      });
-    });
-    return flat;
-  }
-
-  function buildStructure() {
-    const flat = [];
-    STRUCTURE.partA.forEach((q) => {
-      flat.push({ kind: 'mc', label: 'Part A', partLabel: 'Completar oraciones', q: q.stem, options: q.options, answer: q.answer });
-    });
-    STRUCTURE.partB.forEach((q) => {
-      flat.push({ kind: 'errorid', label: 'Part B', partLabel: 'Identificar errores', text: q.text, answer: q.answer });
-    });
-    return flat;
-  }
-
-  function buildReading() {
-    const flat = [];
-    READING.forEach((p, pi) => {
-      p.questions.forEach((q) => {
-        flat.push({
-          kind: 'mc', label: 'Passage ' + (pi + 1), partLabel: 'Lectura ' + (pi + 1),
-          passage: { title: p.title, text: p.passage },
-          q: q.q, options: q.options, answer: q.answer,
-        });
-      });
-    });
-    return flat;
-  }
-
-  const SECTION_BUILDERS = { listening: buildListening, structure: buildStructure, reading: buildReading };
-
   // ===== Conversión raw → escala 31-68 (aproximación oficial) =====
   function rawToScaled(raw, max) {
     if (raw <= 0) return 31;
@@ -82,12 +24,13 @@
     answerTimer: null,
     answerTimeLeft: 0,
     isListeningSection: false,
-    listeningActive: false, // si el flujo automático de audio está corriendo
+    listeningActive: false,
   };
 
   const sections = EXAM_DATA.sections;
   const sectionOrder = ['listening', 'structure', 'reading'];
   const ANSWER_SECONDS = 10; // segundos para responder tras el audio
+  const SECTION_BUILDERS = window.buildQuestions(); // { listening, structure, reading }
 
   if (state.mode === 'full') {
     state.sectionsToTake = [0, 1, 2];
@@ -247,7 +190,7 @@
 
   function goTo(i) {
     if (i < 0 || i >= state.questions.length) return;
-    if (state.isListeningSection) return; // no se permite navegar en Listening
+    if (state.isListeningSection) return;
     state.qIndex = i;
     renderQuestion();
     $('#questionPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -386,7 +329,7 @@
   // ===== Flujo de secciones =====
   function loadSection() {
     const sec = currentSectionObj();
-    state.questions = SECTION_BUILDERS[sec.id]();
+    state.questions = SECTION_BUILDERS[sec.id];
     state.answers = {};
     state.audioPlayed = {};
     state.qIndex = 0;
@@ -476,9 +419,11 @@
     clearInterval(state.timerInterval);
     clearInterval(state.answerTimer);
     const sec = currentSectionObj();
+    const raw = computeRaw(state.questions, state.answers);
     state.sectionScores[sec.id] = {
-      raw: computeRaw(state.questions, state.answers),
+      raw,
       total: state.questions.length,
+      answers: { ...state.answers },
     };
 
     if (state.currentSection < state.sectionsToTake.length - 1) {
@@ -497,19 +442,26 @@
       name: state.name,
       mode: state.mode,
       listening: null, structure: null, reading: null, total: 0,
-      raw: {}, totals: {}, correct: 0, totalQuestions: 0,
+      raw: {}, totals: {}, answers: {}, sectionStats: {},
+      correct: 0, wrong: 0, totalQuestions: 0,
     };
 
     ['listening', 'structure', 'reading'].forEach((id) => {
-      if (state.sectionScores[id]) {
-        const raw = state.sectionScores[id].raw;
-        const total = state.sectionScores[id].total;
-        result[id] = rawToScaled(raw, total);
-        result.raw[id] = raw;
-        result.totals[id] = total;
-        result.correct += raw;
-        result.totalQuestions += total;
-      }
+      const s = state.sectionScores[id];
+      if (!s) return;
+      result[id] = rawToScaled(s.raw, s.total);
+      result.raw[id] = s.raw;
+      result.totals[id] = s.total;
+      result.answers[id] = s.answers;
+      result.sectionStats[id] = {
+        correct: s.raw,
+        wrong: s.total - s.raw,
+        total: s.total,
+        pct: Math.round((s.raw / s.total) * 100),
+      };
+      result.correct += s.raw;
+      result.wrong += (s.total - s.raw);
+      result.totalQuestions += s.total;
     });
 
     const takenIds = ['listening', 'structure', 'reading'].filter((id) => result[id] != null);
@@ -517,20 +469,25 @@
 
     localStorage.setItem('toefl_result', JSON.stringify(result));
 
-    fetch('/api/results', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: result.name,
-        mode: result.mode,
-        total: result.total,
-        listening: result.listening || 0,
-        structure: result.structure || 0,
-        reading: result.reading || 0,
-        correct: result.correct,
-        totalQuestions: result.totalQuestions,
-      }),
-    })
+    // Guardar el intento (nube/local) con el resumen (sin las respuestas detalladas).
+    const attempt = {
+      name: result.name,
+      mode: result.mode,
+      total: result.total,
+      listening: result.listening || 0,
+      structure: result.structure || 0,
+      reading: result.reading || 0,
+      correct: result.correct,
+      wrong: result.wrong,
+      correct_listening: result.sectionStats.listening ? result.sectionStats.listening.correct : 0,
+      wrong_listening: result.sectionStats.listening ? result.sectionStats.listening.wrong : 0,
+      correct_structure: result.sectionStats.structure ? result.sectionStats.structure.correct : 0,
+      wrong_structure: result.sectionStats.structure ? result.sectionStats.structure.wrong : 0,
+      correct_reading: result.sectionStats.reading ? result.sectionStats.reading.correct : 0,
+      wrong_reading: result.sectionStats.reading ? result.sectionStats.reading.wrong : 0,
+    };
+
+    DB.saveAttempt(attempt)
       .catch(() => {})
       .finally(() => { window.location.href = '/results.html'; });
   }

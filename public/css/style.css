@@ -204,3 +204,45 @@ table.leaderboard tr.me td { background: #eff6ff; }
 /* Instructions list */
 ol.rules { padding-left: 20px; margin: 0; }
 ol.rules li { margin-bottom: 8px; }
+
+/* Feedback */
+.feedback-row { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+.fb-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.fb-stats { font-size: .9rem; color: var(--muted); margin-bottom: 4px; }
+.fb-msg { font-size: .92rem; }
+
+/* Practice */
+.practice-bank { margin-bottom: 22px; }
+.practice-bank h3 { color: var(--brand); }
+.practice-skill { border-left: 3px solid var(--accent); padding-left: 14px; margin: 14px 0; }
+.practice-tip { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 10px 12px; font-size: .9rem; margin-bottom: 12px; }
+.practice-item { background: #fafbfc; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+.pi-q { font-weight: 600; margin-bottom: 8px; white-space: pre-wrap; }
+.pi-opts { display: grid; gap: 4px; margin-bottom: 10px; font-size: .92rem; }
+.pi-opt { color: var(--muted); }
+.reveal-body { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+
+/* Review */
+.review-sec { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+.review-sec summary { cursor: pointer; font-size: .95rem; }
+.rv-row { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+.rv-row:last-child { border-bottom: 0; }
+.rv-num { font-weight: 700; min-width: 52px; color: var(--muted); }
+.rv-row.ok .rv-num { color: var(--ok); }
+.rv-row.bad .rv-num { color: var(--danger); }
+.rv-body { flex: 1; }
+.rv-q { font-weight: 600; margin-bottom: 6px; }
+.rv-opts { display: grid; gap: 4px; font-size: .92rem; }
+.rv-opt { padding: 3px 6px; border-radius: 6px; }
+.rv-opt.rv-correct { background: #dcfce7; color: #166534; }
+.rv-opt.rv-wrong { background: #fee2e2; color: #991b1b; }
+.rv-miss { font-size: .85rem; color: var(--warn); font-style: italic; margin-top: 4px; }
+.rv-sent { line-height: 1.9; font-size: .95rem; margin-bottom: 6px; }
+.rv-ul { text-decoration: underline; padding: 1px 3px; border-radius: 4px; }
+.rv-ul.rv-correct { background: #dcfce7; }
+.rv-ul.rv-wrong { background: #fee2e2; }
+.rv-ul sup { font-size: .65rem; margin-left: 1px; color: var(--muted); }
+.rv-meta { font-size: .88rem; color: var(--muted); margin-top: 4px; }
+.rv-audio { margin-top: 8px; }
+.rv-audio summary { cursor: pointer; font-size: .85rem; color: var(--brand-2); }
+.rv-audio pre { white-space: pre-wrap; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: .85rem; }

@@ -97,7 +97,14 @@ const server = http.createServer(async (req, res) => {
         structure: Math.round(body.structure || 0),
         reading: Math.round(body.reading || 0),
         correct: body.correct || 0,
+        wrong: body.wrong || 0,
         totalQuestions: body.totalQuestions || 140,
+        correct_listening: body.correct_listening || 0,
+        wrong_listening: body.wrong_listening || 0,
+        correct_structure: body.correct_structure || 0,
+        wrong_structure: body.wrong_structure || 0,
+        correct_reading: body.correct_reading || 0,
+        wrong_reading: body.wrong_reading || 0,
         date: new Date().toISOString(),
       };
       results.push(entry);
