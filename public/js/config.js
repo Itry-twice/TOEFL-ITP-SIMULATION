@@ -11,8 +11,8 @@
 // (el historial se guarda solo en tu navegador).
 
 window.APP_CONFIG = {
-  supabaseUrl: '',   // ej. https://xxxxxxxxxxxx.supabase.co
-  supabaseKey: '',   // ej. eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+  supabaseUrl: 'https://eyrmzuwguucettcbtduh.supabase.co',
+  supabaseKey: 'sb_publishable_mpg6sXgWP6N1uvSYQw8roA_i7aWgEA7',
 };
 
 /*
@@ -41,4 +41,8 @@ alter table public.attempts enable row level security;
 
 create policy "public_read" on public.attempts for select using (true);
 create policy "public_insert" on public.attempts for insert with check (true);
+
+-- Otorga permisos de lectura/escritura a los roles públicos:
+grant usage on schema public to anon, authenticated;
+grant select, insert on public.attempts to anon, authenticated;
 */
