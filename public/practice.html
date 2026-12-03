@@ -69,6 +69,8 @@
     let count = 10;
     let currentSection = 'listening';
     let answered = false;
+    let currentItem = null;
+    let lastAnswer = null;
 
     function esc(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,6 +120,7 @@
       if (idx >= quiz.length) { renderResult(); return; }
 
       const item = quiz[idx];
+      currentItem = item;
       document.getElementById('qProgress').textContent = `Pregunta ${idx + 1} de ${quiz.length}`;
       document.getElementById('qSection').textContent = SEC_NAMES[currentSection] + (item.skill ? ' · ' + item.skill : '');
       document.getElementById('qScore').textContent = '✔ ' + score;
@@ -200,6 +203,7 @@
       const item = quiz[idx];
       const correct = optIndex === item.answer;
       if (correct) score++;
+      lastAnswer = { chosen: optIndex, correct, item };
 
       // Marcar visualmente
       document.querySelectorAll('#quizBody .option').forEach((el) => {
@@ -257,6 +261,38 @@
           <div><span class="score-sub">${pct}% correctas · Sección: ${SEC_NAMES[currentSection]}</span><br/><span class="score-sub">${msg}</span></div>
         </div>`;
     }
+
+    // ===== Contexto para el chatbot (qué está viendo el usuario) =====
+    function buildContext() {
+      if (!currentItem) return '';
+      const item = currentItem;
+      const lines = [];
+      lines.push('El estudiante está en la sección de PRÁCTICA de TOEFL ITP.');
+      lines.push('Sección: ' + SEC_NAMES[currentSection]);
+      if (item.skill) lines.push('Tema: ' + item.skill);
+      if (item.q) lines.push('Pregunta: ' + item.q);
+      if (item.passage && item.passage.text) lines.push('Texto de lectura: "' + item.passage.text + '"');
+      if (item.script) lines.push('Guion de audio: "' + item.script + '"');
+      if (item.type === 'errorid' && item.text) lines.push('Oración (con partes subrayadas A-D): "' + item.text + '"');
+      if (item.options) {
+        lines.push('Opciones:');
+        item.options.forEach((o, i) => lines.push(LETTERS[i] + '. ' + o));
+      }
+      if (lastAnswer && lastAnswer.item === item) {
+        const chosen = (lastAnswer.chosen != null) ? LETTERS[lastAnswer.chosen] + (item.options ? '. ' + item.options[lastAnswer.chosen] : '') : 'sin responder';
+        lines.push('Respuesta del estudiante: ' + chosen + (lastAnswer.correct ? ' (CORRECTA)' : ' (INCORRECTA)'));
+        const correctAns = (item.answer != null) ? LETTERS[item.answer] + (item.options ? '. ' + item.options[item.answer] : '') : '';
+        if (correctAns) lines.push('Respuesta correcta: ' + correctAns);
+        if (item.exp) lines.push('Explicación que ya vio: ' + item.exp);
+      }
+      return lines.join('\n');
+    }
+
+    window.__chatContext = function () { return buildContext(); };
+    window.__chatContextLabel = function () {
+      if (!currentItem) return '';
+      return 'práctica de ' + SEC_NAMES[currentSection] + (currentItem.skill ? ' · ' + currentItem.skill : '');
+    };
   </script>
 </body>
 </html>

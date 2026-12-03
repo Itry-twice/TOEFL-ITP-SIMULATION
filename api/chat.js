@@ -20,7 +20,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const result = await chatReply(body.message, key);
+    const result = await chatReply(body.message, key, body.context);
     res.status(200).json(result);
   } catch (e) {
     console.error('Chat error:', e && e.message);

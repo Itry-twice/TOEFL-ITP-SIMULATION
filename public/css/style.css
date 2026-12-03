@@ -333,6 +333,14 @@ dialog.modal .dialog-actions { display: flex; gap: 10px; justify-content: flex-e
 .chat-msg { max-width: 85%; padding: 10px 12px; border-radius: 12px; font-size: .92rem; line-height: 1.45; white-space: pre-wrap; }
 .chat-msg.bot { background: var(--line); align-self: flex-start; border-bottom-left-radius: 4px; color: var(--ink); }
 .chat-msg.user { background: var(--brand-2); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.chat-ctx {
+  margin: 10px 12px 0; padding: 6px 10px; border-radius: 8px;
+  background: #eef2ff; border: 1px solid #c7d2fe; color: var(--brand);
+  font-size: .8rem; font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  .chat-ctx { background: #162a4d; border-color: #3b4a63; color: #93c5fd; }
+}
 .chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
 .chat-form input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: .95rem; background: var(--panel); color: var(--ink); }
 .chat-form .btn { padding: 10px 14px; }

@@ -132,7 +132,7 @@ const server = http.createServer(async (req, res) => {
       const body = JSON.parse(await readBody(req));
       const key = process.env.GROQ_API_KEY;
       if (!key) return sendJson(res, 500, { error: 'GROQ_API_KEY no configurada.' });
-      const result = await chatReply(body.message, key);
+      const result = await chatReply(body.message, key, body.context);
       return sendJson(res, 200, result);
     } catch (e) {
       console.error('Chat error:', e && e.message);
