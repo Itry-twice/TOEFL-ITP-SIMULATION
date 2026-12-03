@@ -56,10 +56,57 @@
     }
   }
 
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // Conversión ligera de Markdown a HTML (negrita, cursiva, listas, código, títulos).
+  function mdToHtml(md) {
+    let html = '';
+    let list = null; // 'ul' | 'ol' | null
+    let code = null;
+    function closeList() { if (list) { html += '</' + list + '>'; list = null; } }
+    function inline(s) {
+      s = escapeHtml(s);
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      s = s.replace(/\*([^*]+)\*/g, '<i>$1</i>');
+      return s;
+    }
+    const lines = String(md).split(/\r?\n/);
+    for (const raw of lines) {
+      const line = raw;
+      if (code !== null) {
+        if (line.trim().startsWith('```')) { html += escapeHtml(code.join('\n')) + '</code></pre>'; code = null; }
+        else { code.push(line); }
+        continue;
+      }
+      if (line.trim().startsWith('```')) { closeList(); code = []; html += '<pre><code>'; continue; }
+      const t = line.trim();
+      if (!t) { closeList(); continue; }
+      let m = t.match(/^(#{1,6})\s+(.*)$/);
+      if (m) {
+        closeList();
+        const lvl = m[1].length;
+        html += `<div class="md-h md-h${lvl}">${inline(m[2])}</div>`;
+        continue;
+      }
+      m = t.match(/^[-*+]\s+(.*)$/);
+      if (m) { if (list !== 'ul') { closeList(); html += '<ul>'; list = 'ul'; } html += `<li>${inline(m[1])}</li>`; continue; }
+      m = t.match(/^\d+[.)]\s+(.*)$/);
+      if (m) { if (list !== 'ol') { closeList(); html += '<ol>'; list = 'ol'; } html += `<li>${inline(m[1])}</li>`; continue; }
+      closeList();
+      html += `<p>${inline(t)}</p>`;
+    }
+    closeList();
+    if (code !== null) { html += escapeHtml(code.join('\n')) + '</code></pre>'; }
+    return html;
+  }
+
   function appendMsg(text, who) {
     const div = document.createElement('div');
     div.className = 'chat-msg ' + who;
-    div.innerHTML = text.replace(/\n/g, '<br>');
+    div.innerHTML = who === 'bot' ? mdToHtml(text) : escapeHtml(text).replace(/\n/g, '<br>');
     body.appendChild(div);
     body.scrollTop = body.scrollHeight;
     return div;
