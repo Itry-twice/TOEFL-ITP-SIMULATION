@@ -58,6 +58,7 @@
 
   <script src="/js/tts.js"></script>
   <script src="/js/generator.js"></script>
+  <script src="/js/chat.js"></script>
   <script>
     const SEC_NAMES = { listening: 'Listening', structure: 'Structure', reading: 'Reading' };
     const LETTERS = ['A', 'B', 'C', 'D'];
@@ -215,18 +216,24 @@
         if (oi === optIndex && !correct) el.classList.add('rv-wrong');
       });
 
-      // Retroalimentación
+      // Retroalimentación extensa (correcta + incorrecta)
+      const correctLabel = item.options ? `${LETTERS[item.answer]}. ${item.options[item.answer]}` : LETTERS[item.answer];
       let fb = '';
       if (correct) {
-        fb = `<div class="rv-meta" style="color:#16a34a;font-weight:600">✓ ¡Correcto!</div>`;
+        fb += `<div class="rv-meta" style="color:#16a34a;font-weight:600;font-size:1rem">✓ ¡Correcto!</div>`;
       } else {
-        fb = `<div class="rv-meta" style="color:#dc2626;font-weight:600">✗ Incorrecto. Respuesta correcta: ${LETTERS[item.answer]}${item.options ? '. ' + item.options[item.answer] : ''}</div>`;
+        const chosenLabel = item.options ? `${LETTERS[optIndex]}. ${item.options[optIndex]}` : LETTERS[optIndex];
+        fb += `<div class="rv-meta" style="color:#dc2626;font-weight:600;font-size:1rem">✗ Incorrecto. Respuesta correcta: ${esc(correctLabel)}</div>`;
+        const whyWrong = (typeof item.wrongWhy === 'function') ? item.wrongWhy(optIndex) : '';
+        if (whyWrong) {
+          fb += `<div class="rv-meta">❌ <b>Por qué tu respuesta (${LETTERS[optIndex]}) está mal:</b> ${esc(whyWrong)}</div>`;
+        }
       }
       if (item.exp) {
-        fb += `<div class="rv-meta">💡 ${esc(item.exp)}</div>`;
+        fb += `<div class="rv-meta">✅ <b>Por qué la correcta es correcta:</b> ${esc(item.exp)}</div>`;
       }
       const fa = document.getElementById('feedbackArea');
-      if (fa) fa.innerHTML = `<div class="reveal-body">${fb}</div>`;
+      if (fa) fa.innerHTML = `<div class="reveal-body" style="border-left:3px solid ${correct ? '#16a34a' : '#dc2626'};padding-left:12px">${fb}</div>`;
 
       // Botones
       if (idx < quiz.length - 1) {

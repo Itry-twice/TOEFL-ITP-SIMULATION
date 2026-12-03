@@ -2,6 +2,18 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { chatReply } = require('./shared/chat');
+
+// Cargar variables de entorno desde .env (solo para uso local)
+try {
+  const envPath = path.join(__dirname, '.env');
+  if (fs.existsSync(envPath)) {
+    fs.readFileSync(envPath, 'utf-8').split(/\r?\n/).forEach((line) => {
+      const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+      if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
+    });
+  }
+} catch (e) { /* ignorar */ }
 
 const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, 'public');
@@ -112,6 +124,18 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, id: entry.id });
     } catch (e) {
       return sendJson(res, 400, { error: 'Cuerpo JSON invalido' });
+    }
+  }
+
+  if (pathname === '/api/chat' && req.method === 'POST') {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const key = process.env.GROQ_API_KEY;
+      if (!key) return sendJson(res, 500, { error: 'GROQ_API_KEY no configurada.' });
+      const result = await chatReply(body.message, key);
+      return sendJson(res, 200, result);
+    } catch (e) {
+      return sendJson(res, 502, { error: 'No se pudo contactar el modelo de IA.' });
     }
   }
 
