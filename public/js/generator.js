@@ -12,6 +12,21 @@
     return a;
   }
 
+  // Textos cortos explicativos que acompañan a cada tipo de ejercicio.
+  const TIPS = {
+    'Concordancia sujeto-verbo': 'El verbo concuerda con el sujeto real, no con las palabras que están entre ambos.',
+    'Tiempos verbales': 'Fíjate en los marcadores de tiempo (since, last, yesterday) para elegir el tiempo correcto.',
+    'Comparativos': 'Para comparar dos cosas usa "-er" o "more + adjetivo".',
+    'Superlativos': 'Para el grado máximo usa "the -est" o "the most + adjetivo".',
+    'Preposiciones': 'Usa "in" para años/meses, "on" para días/fechas y "at" para horas y lugares específicos.',
+    'Forma de la palabra': 'Identifica si la oración necesita sustantivo, adjetivo, adverbio o verbo según su función.',
+    'Identificar errores': 'Busca el error de concordancia, tiempo verbal o forma de palabra entre las partes subrayadas.',
+    'Vocabulario en contexto': 'Busca pistas en la oración (sinónimos, contrastes o ejemplos) para deducir el significado.',
+    'Idea principal': 'La idea principal abarca todo el texto y suele estar al inicio o al final.',
+    'Inferencias': 'Una inferencia es una conclusión basada en pistas del texto, no algo dicho literalmente.',
+    'Detalles': 'Presta atención a números, fechas, lugares y nombres propios.',
+  };
+
   // ==================== STRUCTURE ====================
   const AGREE_SUBJECTS = [
     { t: 'Each of the students', n: 's', note: '"Each of + plural" es singular' },
@@ -261,7 +276,9 @@
     const gens = GENERATORS[sectionId] || GENERATORS.structure;
     const out = [];
     for (let i = 0; i < count; i++) {
-      out.push(pick(gens)());
+      const ex = pick(gens)();
+      ex.tip = TIPS[ex.skill] || '';
+      out.push(ex);
     }
     return out;
   };

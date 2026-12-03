@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
   <title>TOEFL ITP — Práctica</title>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
@@ -121,6 +122,11 @@
       document.getElementById('qScore').textContent = '✔ ' + score;
 
       let html = '';
+
+      // Texto corto explicativo del tema
+      if (item.tip) {
+        html += `<div class="tip-box">💡 <b>Recuerda:</b> ${esc(item.tip)}</div>`;
+      }
 
       // Contexto: pasaje (reading) o guion (listening)
       if (item.passage) {

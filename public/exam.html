@@ -3,22 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
   <title>TOEFL ITP — Examen en curso</title>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
-  <div class="topbar">
+  <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">TOEFL ITP <small>Simulator</small></div>
       <span class="section-badge" id="sectionName">—</span>
       <div class="spacer"></div>
       <span class="section-badge" id="userName">—</span>
-      <span class="timer" id="timer">35:00</span>
+      <span class="timer" id="timer" role="timer" aria-label="Tiempo restante">35:00</span>
       <button class="btn danger" id="quitBtn" style="padding:6px 12px;font-size:.85rem">Salir</button>
     </div>
-  </div>
+  </header>
 
-  <div class="wrap">
+  <main class="wrap">
     <!-- Pantalla de instrucciones de la sección -->
     <div class="card" id="sectionIntro">
       <h2 id="sectionEs">—</h2>
@@ -30,8 +31,8 @@
     <!-- Área de examen -->
     <div id="examArea" class="hidden">
       <div class="card listening-bar hidden" id="listeningBar">
-        <span id="listenStateText" style="font-weight:600">—</span>
-        <span class="timer listen-count" id="listenCountdown">—</span>
+        <span id="listenStateText" style="font-weight:600" aria-live="polite">—</span>
+        <span class="timer listen-count" id="listenCountdown" aria-label="Segundos para responder">—</span>
       </div>
       <div class="exam-layout">
         <div class="card question-panel" id="questionPanel"></div>
@@ -48,7 +49,17 @@
         <button class="btn" id="nextBtn">Siguiente →</button>
       </div>
     </div>
-  </div>
+  </main>
+
+  <dialog id="modal" class="modal">
+    <div class="dialog-body">
+      <p id="modalMsg"></p>
+      <div class="dialog-actions">
+        <button class="btn outline" id="modalCancel">Cancelar</button>
+        <button class="btn" id="modalOk">Aceptar</button>
+      </div>
+    </div>
+  </dialog>
 
   <script src="/js/data.js"></script>
   <script src="/js/build.js"></script>

@@ -228,18 +228,49 @@
   }
 
   // ===== Temporizador global de sección =====
+  function timerTick() {
+    state.timeLeft--;
+    updateTimerDisplay();
+    if (state.timeLeft <= 0) {
+      clearInterval(state.timerInterval);
+      autoSubmitSection();
+    }
+  }
+
   function startTimer() {
     const sec = currentSectionObj();
     state.timeLeft = sec.time;
     updateTimerDisplay();
-    state.timerInterval = setInterval(() => {
-      state.timeLeft--;
-      updateTimerDisplay();
-      if (state.timeLeft <= 0) {
-        clearInterval(state.timerInterval);
-        autoSubmitSection();
-      }
-    }, 1000);
+    state.timerInterval = setInterval(timerTick, 1000);
+  }
+
+  function pauseTimer() { clearInterval(state.timerInterval); }
+  function resumeTimer() { state.timerInterval = setInterval(timerTick, 1000); }
+
+  // ===== Diálogo nativo (reemplaza alert/confirm) =====
+  let dialogOpen = false;
+  function showDialog(message, cancelable) {
+    return new Promise((resolve) => {
+      if (dialogOpen) { resolve(false); return; }
+      dialogOpen = true;
+      const dialog = $('#modal');
+      const okBtn = $('#modalOk');
+      const cancelBtn = $('#modalCancel');
+      $('#modalMsg').textContent = message;
+      cancelBtn.style.display = cancelable ? '' : 'none';
+      const finish = (val) => {
+        dialogOpen = false;
+        dialog.close();
+        okBtn.removeEventListener('click', onOk);
+        cancelBtn.removeEventListener('click', onCancel);
+        resolve(val);
+      };
+      const onOk = () => finish(true);
+      const onCancel = () => finish(false);
+      okBtn.addEventListener('click', onOk);
+      cancelBtn.addEventListener('click', onCancel);
+      dialog.showModal();
+    });
   }
 
   function updateTimerDisplay() {
@@ -393,18 +424,19 @@
 
   function autoSubmitSection() {
     clearInterval(state.answerTimer);
-    alert('¡Se acabó el tiempo de esta sección!');
-    advanceSection();
+    showDialog('¡Se acabó el tiempo de esta sección!', false).then(() => advanceSection());
   }
 
   function finishSection() {
-    clearInterval(state.timerInterval);
+    pauseTimer();
     const unanswered = state.questions.length - Object.keys(state.answers).length;
     const msg = unanswered > 0
       ? `Aún tienes ${unanswered} pregunta(s) sin responder. ¿Terminar esta sección?`
       : '¿Terminar esta sección?';
-    if (!confirm(msg)) return;
-    advanceSection();
+    showDialog(msg, true).then((ok) => {
+      if (!ok) { resumeTimer(); return; }
+      advanceSection();
+    });
   }
 
   function computeRaw(questions, answers) {
@@ -499,7 +531,9 @@
     $('#nextBtn').addEventListener('click', next);
     $('#prevBtn').addEventListener('click', prev);
     $('#quitBtn').addEventListener('click', () => {
-      if (confirm('¿Abandonar el examen? Perderás tu progreso.')) window.location.href = '/';
+      showDialog('¿Abandonar el examen? Perderás tu progreso.', true).then((ok) => {
+        if (ok) window.location.href = '/';
+      });
     });
     loadSection();
   });
