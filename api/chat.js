@@ -23,6 +23,7 @@ module.exports = async function handler(req, res) {
     const result = await chatReply(body.message, key);
     res.status(200).json(result);
   } catch (e) {
-    res.status(502).json({ error: 'No se pudo contactar el modelo de IA.' });
+    console.error('Chat error:', e && e.message);
+    res.status(502).json({ error: 'Error del modelo: ' + (e && e.message) });
   }
 };

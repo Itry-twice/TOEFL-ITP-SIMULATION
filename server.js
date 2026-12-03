@@ -135,7 +135,8 @@ const server = http.createServer(async (req, res) => {
       const result = await chatReply(body.message, key);
       return sendJson(res, 200, result);
     } catch (e) {
-      return sendJson(res, 502, { error: 'No se pudo contactar el modelo de IA.' });
+      console.error('Chat error:', e && e.message);
+      return sendJson(res, 502, { error: 'Error del modelo: ' + (e && e.message) });
     }
   }
 
